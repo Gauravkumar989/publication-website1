@@ -1,0 +1,31 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function adminDoc() { return /databases/$(database)/documents/config/admin; }
+    function isAdmin() { return request.auth != null && exists(adminDoc()) && get(adminDoc()).data.uid == request.auth.uid; }
+
+    // Who the editor is. Created once from the website (first-time setup), then only the editor can change it.
+    match /config/admin {
+      allow read: if true;
+      allow create: if request.auth != null && !exists(adminDoc()) && request.resource.data.uid == request.auth.uid;
+      allow update, delete: if isAdmin();
+    }
+    // Paper details and abstracts: everyone can read, only the editor can add, edit or delete.
+    match /papers/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    // Reader profiles: each reader writes their own; the editor can read all.
+    match /readers/{uid} {
+      allow create, update: if request.auth != null && request.auth.uid == uid;
+      allow read: if request.auth != null && (request.auth.uid == uid || isAdmin());
+      allow delete: if isAdmin();
+    }
+    // Download log: written by readers with a confirmed email, read by the editor.
+    match /downloads/{d} {
+      allow create: if request.auth != null && request.auth.token.email_verified == true
+                    && request.resource.data.uid == request.auth.uid;
+      allow read, delete: if isAdmin();
+    }
+  }
+}

@@ -1,0 +1,16 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isAdmin() {
+      return request.auth != null &&
+        firestore.get(/databases/(default)/documents/config/admin).data.uid == request.auth.uid;
+    }
+    // Full-paper PDFs: only readers whose email is confirmed (and the editor) can download.
+    match /papers/{file} {
+      allow read: if request.auth != null && (request.auth.token.email_verified == true || isAdmin());
+      allow create, update: if isAdmin() && request.resource.size < 25 * 1024 * 1024
+                            && request.resource.contentType == 'application/pdf';
+      allow delete: if isAdmin();
+    }
+  }
+}

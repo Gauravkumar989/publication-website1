@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DISSRJ website setup guide</title>
+<style>
+body{font:16px/1.6 system-ui,-apple-system,Segoe UI,Arial,sans-serif;color:#1e2540;max-width:860px;margin:0 auto;padding:24px 18px 60px;background:#fff}
+h1{color:#1b2a7a;font-size:30px;margin:0 0 4px}h2{color:#1b2a7a;margin-top:34px;border-bottom:3px solid #e4e9f3;padding-bottom:4px}
+code,pre{background:#f3f6fb;border-radius:6px}code{padding:1px 5px}pre{padding:12px;overflow-x:auto}
+.box{background:#fdf8dc;border:1px solid #f1e8b8;border-radius:10px;padding:12px 16px;margin:14px 0}
+.warn{background:#fdecec;border-color:#f4c2c2}li{margin:4px 0}
+</style></head><body>
+<h1>DISSRJ website — setup guide</h1>
+<p>What you have: your website with a papers database (18 papers of Vol. 13, No. 1 already filled in), an abstract page for every paper, reader registration by email, PDF downloads only for readers who confirmed their email, and an Editor Panel where you log in with your own Admin ID and password, upload papers, and reset your password with an SMS code on your phone.</p>
+<div class="box"><b>Folders in the ZIP</b><ul>
+<li><code>dissrj-website/</code> — upload this to Vercel (index.html + vercel.json).</li>
+<li><code>papers-to-upload/</code> — the 18 paper PDFs. <b>Do not put these on Vercel</b> (anyone could download them). You upload them from the Editor Panel; they go into protected Firebase storage.</li>
+<li><code>firestore.rules</code>, <code>storage.rules</code>, <code>cors.json</code> — security settings you paste into Firebase.</li></ul></div>
+
+<h2>1. Create the Firebase project (free, about 10 minutes)</h2>
+<ol>
+<li>Go to <b>console.firebase.google.com</b> → <b>Add project</b> → name it e.g. <code>dissrj</code> → Create.</li>
+<li>Click the <b>&lt;/&gt; Web</b> icon (“Add app”) → nickname <code>dissrj-web</code> → Register. Firebase shows a <code>firebaseConfig</code> block — keep that page open.</li>
+<li>Left menu <b>Build → Authentication → Get started</b>. Under <b>Sign-in method</b> turn on <b>Email/Password</b> and <b>Phone</b>.</li>
+<li>Still in Authentication → <b>Settings → Authorized domains</b> → add your Vercel address (e.g. <code>dissrjournal.vercel.app</code>) and your own domain if you have one.</li>
+<li><b>Build → Firestore Database → Create database</b> → choose location <code>asia-south1 (Mumbai)</code> → start in production mode. Open the <b>Rules</b> tab, delete everything, paste the contents of <code>firestore.rules</code>, press <b>Publish</b>.</li>
+<li><b>Build → Storage → Get started</b> (same location). Open <b>Rules</b>, paste <code>storage.rules</code>, <b>Publish</b>.</li>
+</ol>
+
+<h2>2. Allow the browser to download PDFs (one command)</h2>
+<p>In the Google Cloud console (<b>console.cloud.google.com</b>, same Google account, select your project) click the <b>Cloud Shell</b> icon (top right, “&gt;_”), then run — replacing the bucket name with the one shown in Firebase Storage (looks like <code>dissrj-xxxx.appspot.com</code> or <code>dissrj-xxxx.firebasestorage.app</code>):</p>
+<pre>echo '[{"origin":["*"],"method":["GET"],"maxAgeSeconds":3600}]' &gt; cors.json
+gsutil cors set cors.json gs://YOUR-BUCKET-NAME</pre>
+<p>This only lets the website fetch files; the storage rules still decide who may download.</p>
+
+<h2>3. SMS codes for password reset (phone)</h2>
+<div class="box warn">Firebase sends SMS codes only on the <b>Blaze (pay-as-you-go)</b> plan. In Firebase click <b>Upgrade</b> at the bottom left and add a card. You pay only per SMS actually sent; email login, the database and downloads stay within the free allowance for a journal of this size. In <b>Authentication → Settings → SMS region policy</b>, allow <b>India</b>.<br>If you skip this step, everything else still works; only the phone reset is off.</div>
+
+<h2>4. Put the Firebase settings into the website</h2>
+<p>Open <code>dissrj-website/index.html</code> in a text editor (Notepad / VS Code). Search for <code>const FIREBASE = {</code> near the end of the file and fill in the six values from the <code>firebaseConfig</code> block of step 1.2, for example:</p>
+<pre>const FIREBASE = {
+  apiKey:            "AIzaSy...",
+  authDomain:        "dissrj-xxxx.firebaseapp.com",
+  projectId:         "dissrj-xxxx",
+  storageBucket:     "dissrj-xxxx.firebasestorage.app",
+  messagingSenderId: "1234567890",
+  appId:             "1:1234567890:web:abc123"
+};</pre>
+<p>These values are not secret; the security rules protect the data.</p>
+
+<h2>5. Deploy on Vercel</h2>
+<ol><li>vercel.com → <b>Add New → Project</b> → upload / drag the <code>dissrj-website</code> folder (or push it to GitHub and import).</li>
+<li>Framework preset: <b>Other</b>. No build command. Deploy.</li>
+<li>Copy the address Vercel gives you and make sure it is in Firebase <b>Authorized domains</b> (step 1.4).</li></ol>
+
+<h2>6. First login — choose your Admin ID and password</h2>
+<ol><li>Open <code>https://your-site/#admin</code> (also linked as “Editor login” in the footer).</li>
+<li>The first time, it asks you to <b>create</b> the admin login: type the Admin ID and password you want. This works only once — after that the form disappears.</li>
+<li>Go to the tab <b>Password &amp; phone</b>, type your mobile number with <code>+91</code>, press <b>Send code</b>, type the SMS code → your number is linked.</li>
+<li>Forgot the password later? On the login screen press <b>“Forgot password? Reset it with your phone”</b> → SMS code → choose a new password. You can also change it any time under <b>Password &amp; phone</b>.</li></ol>
+
+<h2>7. Load the January – March 2026 papers</h2>
+<ol><li>In the Editor Panel open the tab <b>All papers</b>.</li>
+<li>In “Import the January – March 2026 issue”, select all 18 PDFs from the <code>papers-to-upload</code> folder (Ctrl+A in the file window) → <b>Import 18 papers</b>. Wait until it says “Imported 18 papers; uploaded 18 PDFs”.</li></ol>
+<p>Before the import, the site already shows all 18 papers and abstracts (they are built in); the import puts them in the database so you can edit them and so downloads work.</p>
+
+<h2>8. Every new paper from now on</h2>
+<p>Editor Panel → <b>Add / edit paper</b>: fill title, authors (one per line: <code>Name | Designation, institution</code>), volume, issue, pages, abstract, keywords, choose the PDF → <b>Save paper</b>. It appears at once on the website with its abstract. Use <b>Edit</b> / <b>Delete</b> in <b>All papers</b> to change it later. For a new issue, also update <code>volume</code> and <code>currentIssue</code> in the <code>CONFIG</code> block at the top of the script in index.html.</p>
+
+<h2>How readers download</h2>
+<ol><li>A reader opens any paper → sees title, authors, abstract and keywords.</li>
+<li>Download PDF → asked to <b>Register</b> (name, email, password).</li>
+<li>Firebase emails a confirmation link. After clicking it, the reader presses “I have confirmed” and can download. Each download is recorded (email, paper, time) under <b>Readers &amp; downloads</b>.</li></ol>
+<p>Tip: the confirmation email comes from Firebase; you can change its wording and sender name in <b>Authentication → Templates</b>.</p>
+</body></html>
